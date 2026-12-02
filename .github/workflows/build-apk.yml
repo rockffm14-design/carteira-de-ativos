@@ -34,9 +34,7 @@ jobs:
         run: flutter analyze
 
       - name: Gerar APK
-        env:
-          FINTAY_PROXY_URL: ${{ vars.FINTAY_PROXY_URL }}
-        run: flutter build apk --release --dart-define=FINTAY_PROXY_URL="$FINTAY_PROXY_URL"
+        run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
         with:
