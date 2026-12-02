@@ -14,7 +14,7 @@ class Cotacao {
   final String ticker,nome,horario;
   final double preco,variacaoPercentual;
   factory Cotacao.fromJson(Map<String,dynamic> j)=>Cotacao(ticker:(j['ticker']??'').toString(),nome:(j['name']??'').toString(),
-    preco:(j['price'] as num?)?.toDouble()??0,variacaoPercentual:(j['change_pct'] as num?)?.toDouble()??0,horario:(j['as_of']??'').toString());
+    preco:(j['price'] as num?)?.toDouble() ?? 0,variacaoPercentual:(j['change_pct'] as num?)?.toDouble() ?? 0,horario:(j['as_of']??'').toString());
 }
 class FintayService {
   FintayService({http.Client? client,String? proxyUrl}):_client=client??http.Client(),
@@ -32,8 +32,8 @@ class FintayService {
     if(r.statusCode!=200) throw Exception('Falha na busca (${r.statusCode}).');
     final b=jsonDecode(r.body) as Map<String,dynamic>;
     if(b['success']!=true) throw Exception('A Fintay não confirmou a busca.');
-    final d=b['data'] as Map<String,dynamic>???{};
-    return (d['items'] as List<dynamic>???[]).whereType<Map<String,dynamic>>().map(AtivoCatalogo.fromJson).toList();
+    final d=b['data'] as Map<String,dynamic>? ?? {};
+    return (d['items'] as List<dynamic>? ?? []).whereType<Map<String,dynamic>>().map(AtivoCatalogo.fromJson).toList();
   }
   Future<Map<String,Cotacao>> buscarCotacoes(List<String> tickers) async {
     final ts=tickers.map((e)=>e.trim().toUpperCase()).where((e)=>e.isNotEmpty).toSet().toList();
@@ -43,7 +43,7 @@ class FintayService {
       if(r.statusCode!=200) throw Exception('Falha nas cotações (${r.statusCode}).');
       final b=jsonDecode(r.body) as Map<String,dynamic>;
       if(b['success']!=true) throw Exception('A Fintay não confirmou as cotações.');
-      for(final item in (b['data'] as List<dynamic>???[]).whereType<Map<String,dynamic>>()){
+      for(final item in (b['data'] as List<dynamic>? ?? []).whereType<Map<String,dynamic>>()){
         final c=Cotacao.fromJson(item);out[c.ticker]=c;
       }
     }
