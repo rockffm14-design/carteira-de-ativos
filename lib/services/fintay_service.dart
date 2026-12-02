@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class AtivoCatalogo {
@@ -52,43 +53,62 @@ class Cotacao {
 }
 
 class FintayService {
-  FintayService({http.Client? client}) : _client = client ?? http.Client();
+  FintayService({http.Client? client})
+      : _client = client ?? http.Client();
 
-  // URL pública do Worker; não é uma chave nem uma credencial.
-  static const String _proxyUrl =
-      String.fromEnvironment('FINTAY_PROXY_URL');
+  static const String _baseUrl = 'https://api.fintay.com.br/v1';
+  static const String _keyName = 'fintay_api_key';
+  static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
   final http.Client _client;
 
-  Uri _uri(String path, [Map<String, String>? query]) {
-    final base = _proxyUrl.trim().replaceFirst(RegExp(r'/+$'), '');
-    if (base.isEmpty) {
-      throw Exception(
-        'A API ainda não foi configurada. O endereço do serviço será '
-        'adicionado depois da publicação do Worker.',
-      );
+  Future<void> salvarChave(String chave) async {
+    final valor = chave.trim();
+    if (valor.isEmpty) {
+      throw Exception('A chave da API não pode ficar vazia.');
     }
-    final uri = Uri.parse('$base$path');
+    await _storage.write(key: _keyName, value: valor);
+  }
+
+  Future<bool> possuiChave() async {
+    final chave = await _storage.read(key: _keyName);
+    return chave != null && chave.trim().isNotEmpty;
+  }
+
+  Future<void> removerChave() async {
+    await _storage.delete(key: _keyName);
+  }
+
+  Future<Map<String, String>> _headers() async {
+    final chave = await _storage.read(key: _keyName);
+    if (chave == null || chave.trim().isEmpty) {
+      throw Exception('Configure sua chave da Fintay no botão de chave.');
+    }
+    return {
+      'X-API-Key': chave.trim(),
+      'Accept': 'application/json',
+    };
+  }
+
+  Uri _uri(String path, [Map<String, String>? query]) {
+    final uri = Uri.parse('$_baseUrl$path');
     return uri.replace(queryParameters: query);
   }
 
   Map<String, dynamic> _parse(http.Response response) {
     if (response.statusCode == 401 || response.statusCode == 403) {
-      throw Exception('A API recusou a consulta. Verifique a chave no servidor.');
+      throw Exception('Chave da Fintay inválida ou sem permissão.');
     }
     if (response.statusCode == 429) {
-      throw Exception('Limite de consultas atingido. Tente novamente mais tarde.');
-    }
-    if (response.statusCode == 503) {
-      throw Exception('A API ainda não foi configurada no Cloudflare Worker.');
+      throw Exception('Limite de consultas da Fintay atingido. Tente mais tarde.');
     }
     if (response.statusCode != 200) {
-      throw Exception('Erro no serviço de cotações. Status: ${response.statusCode}');
+      throw Exception('Erro na Fintay. Código: ${response.statusCode}.');
     }
 
     final decoded = jsonDecode(response.body);
     if (decoded is! Map<String, dynamic> || decoded['success'] != true) {
-      throw Exception('O serviço não confirmou a consulta.');
+      throw Exception('A Fintay não confirmou a consulta.');
     }
     return decoded;
   }
@@ -98,6 +118,7 @@ class FintayService {
     String? classe,
     int pagina = 1,
   }) async {
+    final headers = await _headers();
     final classes = classe == null || classe.isEmpty
         ? <String>['acao', 'unit', 'fii']
         : <String>[classe];
@@ -110,7 +131,7 @@ class FintayService {
         'per_page': '100',
       };
       final response = await _client
-          .get(_uri('/b3/tickers', query))
+          .get(_uri('/b3/tickers', query), headers: headers)
           .timeout(const Duration(seconds: 25));
       final data = _parse(response)['data'];
       if (data is! Map<String, dynamic>) return <AtivoCatalogo>[];
@@ -133,6 +154,7 @@ class FintayService {
   }
 
   Future<Map<String, Cotacao>> buscarCotacoes(List<String> tickers) async {
+    final headers = await _headers();
     final symbols = tickers
         .map((ticker) => ticker.trim().toUpperCase())
         .where((ticker) => ticker.isNotEmpty)
@@ -143,7 +165,7 @@ class FintayService {
     for (var i = 0; i < symbols.length; i += 20) {
       final group = symbols.skip(i).take(20).join(',');
       final response = await _client
-          .get(_uri('/live/quotes', {'tickers': group}))
+          .get(_uri('/live/quotes', {'tickers': group}), headers: headers)
           .timeout(const Duration(seconds: 25));
       final data = _parse(response)['data'];
       if (data is! List) continue;
