@@ -20,7 +20,8 @@ jobs:
           channel: stable
       - run: flutter create . --platforms=android --project-name carteira_de_ativos
       - run: flutter pub get
-      - run: flutter build apk --release --dart-define=FINTAY_PROXY_URL=${{ vars.FINTAY_PROXY_URL }}
+      - run: flutter analyze
+      - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: carteira-de-ativos-apk
