@@ -54,7 +54,7 @@ class FintayService {
   Map<String, dynamic> _parse(http.Response response) {
     if (response.statusCode == 401 || response.statusCode == 403) throw Exception('Chave da Fintay inválida ou sem permissão.');
     if (response.statusCode == 429) throw Exception('Limite de consultas da Fintay atingido. Tente mais tarde.');
-    if (response.statusCode != 200) throw Exception('Erro na Fintay. Status: ' + response.statusCode.toString());
+    if (response.statusCode != 200) throw Exception('Erro na Fintay. Status: ${response.statusCode}');
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (body['success'] != true) throw Exception('A Fintay não confirmou a consulta.');
     return body;
