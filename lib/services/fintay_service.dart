@@ -26,14 +26,19 @@ class FintayService {
     return Uri.parse('$_proxyUrl$path').replace(queryParameters:query);
   }
   Future<List<AtivoCatalogo>> buscarAtivos(String termo,{String? classe,int pagina=1}) async {
-    final q=<String,String>{'search':termo.trim(),'page':'$pagina','per_page':'100'};
-    if(classe!=null&&classe.isNotEmpty) q['asset_class']=classe;
-    final r=await _client.get(_uri('/b3/tickers',q)).timeout(const Duration(seconds:20));
-    if(r.statusCode!=200) throw Exception('Falha na busca (${r.statusCode}).');
-    final b=jsonDecode(r.body) as Map<String,dynamic>;
-    if(b['success']!=true) throw Exception('A Fintay não confirmou a busca.');
-    final d=b['data'] as Map<String,dynamic>? ?? {};
-    return (d['items'] as List<dynamic>? ?? []).whereType<Map<String,dynamic>>().map(AtivoCatalogo.fromJson).toList();
+    final classes=classe==null || classe.isEmpty ? <String>['acao','unit','fii'] : <String>[classe];
+    final respostas=await Future.wait(classes.map((tipo) async {
+      final q=<String,String>{'search':termo.trim(),'asset_class':tipo,'page':'$pagina','per_page':'100'};
+      final r=await _client.get(_uri('/b3/tickers',q)).timeout(const Duration(seconds:20));
+      if(r.statusCode!=200) throw Exception('Falha na busca (${r.statusCode}).');
+      final b=jsonDecode(r.body) as Map<String,dynamic>;
+      if(b['success']!=true) throw Exception('A Fintay não confirmou a busca.');
+      final d=b['data'] as Map<String,dynamic>? ?? {};
+      return (d['items'] as List<dynamic>? ?? []).whereType<Map<String,dynamic>>().map(AtivoCatalogo.fromJson).toList();
+    }));
+    final unicos=<String,AtivoCatalogo>{};
+    for(final lista in respostas){for(final ativo in lista){unicos[ativo.ticker]=ativo;}}
+    return unicos.values.toList()..sort((a,b)=>a.ticker.compareTo(b.ticker));
   }
   Future<Map<String,Cotacao>> buscarCotacoes(List<String> tickers) async {
     final ts=tickers.map((e)=>e.trim().toUpperCase()).where((e)=>e.isNotEmpty).toSet().toList();
