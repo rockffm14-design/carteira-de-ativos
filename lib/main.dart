@@ -53,40 +53,6 @@ class _CarteiraPageState extends State<CarteiraPage> {
     _carregar();
   }
 
-  Future<void> _configurarChave() async {
-    final controller = TextEditingController();
-    final exists = await _service.temChave();
-    if (!mounted) return;
-    final action = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Chave da Fintay'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Cole sua chave de API. Ela ficará armazenada com proteção do Android neste celular.'),
-          const SizedBox(height: 12),
-          TextField(controller: controller, obscureText: true, decoration: const InputDecoration(labelText: 'Chave da API')),
-          if (exists) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Já existe uma chave salva. Digite outra para substituir ou escolha apagar.')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, 'cancel'), child: const Text('Cancelar')),
-          if (exists) TextButton(onPressed: () => Navigator.pop(dialogContext, 'delete'), child: const Text('Apagar')),
-          FilledButton(onPressed: () { if (controller.text.trim().isNotEmpty) Navigator.pop(dialogContext, 'save'); }, child: const Text('Salvar')),
-        ],
-      ),
-    );
-    if (action == 'save') {
-      await _service.salvarChave(controller.text);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chave salva com segurança.')));
-        await _atualizarCotacoes();
-      }
-    } else if (action == 'delete') {
-      await _service.removerChave();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chave removida.')));
-    }
-    controller.dispose();
-  }
-
   Future<void> _carregar() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('carteira_ativos');
@@ -102,7 +68,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
     }
 
     if (mounted) setState(() {});
-    if (await _service.temChave()) await _atualizarCotacoes();
+    if (_ativos.isNotEmpty) await _atualizarCotacoes();
   }
 
   Future<void> _salvar() async {
@@ -404,7 +370,6 @@ class _CarteiraPageState extends State<CarteiraPage> {
           ),
         ),
         actions: [
-          IconButton(tooltip: 'Configurar chave Fintay', onPressed: _configurarChave, icon: const Icon(Icons.key_outlined)),
           IconButton(
             onPressed: _carregando ? null : _atualizarCotacoes,
             icon: _carregando
