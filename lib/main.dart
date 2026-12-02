@@ -13,7 +13,7 @@ class CarteiraApp extends StatelessWidget {
     debugShowCheckedModeBanner:false,title:'CARTEIRA DE ATIVOS',
     theme:ThemeData(useMaterial3:true,brightness:Brightness.dark,scaffoldBackgroundColor:const Color(0xFF10161C),
       colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF7893A8),brightness:Brightness.dark),
-      cardTheme:const CardThemeData(color:Color(0xFF19232C),elevation:0)),
+      ),
     home:const CarteiraPage());
 }
 class CarteiraPage extends StatefulWidget {
@@ -85,7 +85,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
     ]),
     floatingActionButton:FloatingActionButton.extended(onPressed:_adicionar,icon:const Icon(Icons.add),label:const Text('Adicionar')),
     body:RefreshIndicator(onRefresh:_atualizarCotacoes,child:ListView(padding:const EdgeInsets.all(16),children:[
-      Row(children:[Expanded(child:_resumo('PATRIMÔNIO',_money.format(patrimonio))),const SizedBox(width:10),Expanded(child:_resumo('INVESTIDO',_money.format(investido)))]),
+      Row(children:[_resumo('PATRIMÔNIO',_money.format(patrimonio)),const SizedBox(width:10),_resumo('INVESTIDO',_money.format(investido))]),
       if(_erro!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(_erro!,style:const TextStyle(color:Colors.redAccent))),
       const Padding(padding:EdgeInsets.only(top:24,bottom:8),child:Text('MEUS ATIVOS',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:1))),
       if(_ativos.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:42),child:Center(child:Text('Sua carteira está vazia.\nToque em Adicionar para buscar ações e FIIs.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white60))))
