@@ -1120,11 +1120,10 @@ class _CarteiraPageState extends State<CarteiraPage> {
 
 
   String _classificarTicker(String ticker, String classe) {
+    final base = _classeLegivel(classe);
     final codigo = ticker.toUpperCase().trim();
-    final classeAtual = _classeLegivel(classe);
-    if (classeAtual.toLowerCase() == 'unit') return 'Unit';
-    if (classeAtual.toLowerCase() == 'fii') return 'FII';
-    if (classeAtual.toLowerCase() == 'ação') {
+    if (base.toLowerCase() == 'unit' || base.toLowerCase() == 'fii') return base;
+    if (base.toLowerCase() == 'ação') {
       if (codigo.endsWith('3')) return 'Ação ON';
       if (codigo.endsWith('4')) return 'Ação PN';
       if (RegExp(r'[5-8]
@@ -1229,9 +1228,9 @@ class _DistribuicaoPainter extends CustomPainter {
     return false;
   }
 }
-).hasMatch(codigo)) return 'Ação PNA/PNB';
+).hasMatch(codigo)) return 'Ação PN';
     }
-    return classeAtual;
+    return base;
   }
 
   String _classeLegivel(String classe) {
