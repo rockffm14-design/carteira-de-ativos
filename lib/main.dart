@@ -80,7 +80,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
         _ativos = _ativos.map((ativo) {
           final classe = tickersFii.contains(ativo.ticker.toUpperCase())
               ? 'FII'
-              : _classeLegivel(ativo.classe);
+              : _classificarTicker(ativo.ticker, ativo.classe);
           return ativo.copyWith(classe: classe);
         }).toList();
         await _salvar();
@@ -1118,6 +1118,121 @@ class _CarteiraPageState extends State<CarteiraPage> {
     );
   }
 
+
+  String _classificarTicker(String ticker, String classe) {
+    final codigo = ticker.toUpperCase().trim();
+    final classeAtual = _classeLegivel(classe);
+    if (classeAtual.toLowerCase() == 'unit') return 'Unit';
+    if (classeAtual.toLowerCase() == 'fii') return 'FII';
+    if (classeAtual.toLowerCase() == 'ação') {
+      if (codigo.endsWith('3')) return 'Ação ON';
+      if (codigo.endsWith('4')) return 'Ação PN';
+      if (RegExp(r'[5-8]
+    switch (classe.trim().toLowerCase()) {
+      case 'acao':
+      case 'ação':
+      case 'stock':
+        return 'Ação';
+      case 'fii':
+        return 'FII';
+      case 'unit':
+        return 'Unit';
+      case 'etf':
+        return 'ETF';
+      case 'bdr':
+        return 'BDR';
+      default:
+        return classe;
+    }
+  }
+
+  String _textoStatusCotacao(Ativo ativo) {
+    final horario = DateTime.tryParse(ativo.cotacaoAsOf ?? '');
+    if (ativo.estadoMercado == 'closed') {
+      return '';
+    }
+    if (horario != null) {
+      return 'Atualizada ${DateFormat('HH:mm').format(horario.toLocal())}';
+    }
+    return 'Último preço salvo';
+  }
+
+  Widget _resumo(String titulo, String valor) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF19232C),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 11,
+                color: Colors.white60,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                valor,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }}
+
+
+class _DistribuicaoPainter extends CustomPainter {
+  const _DistribuicaoPainter({required this.valores, required this.cores});
+  final List<double> valores;
+  final List<Color> cores;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = valores.fold<double>(0, (soma, valor) => soma + valor);
+    if (total <= 0 || valores.isEmpty) return;
+    final centro = Offset(size.width / 2, size.height / 2);
+    final raio = (size.shortestSide / 2) - 12;
+    final pincel = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 19
+      ..strokeCap = StrokeCap.butt;
+    var inicio = -3.141592653589793 / 2;
+    for (var i = 0; i < valores.length; i++) {
+      final varredura = valores[i] / total * 2 * 3.141592653589793;
+      pincel.color = cores[i % cores.length];
+      canvas.drawArc(Rect.fromCircle(center: centro, radius: raio), inicio, varredura, false, pincel);
+      inicio += varredura;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DistribuicaoPainter oldDelegate) {
+    if (oldDelegate.valores.length != valores.length || oldDelegate.cores.length != cores.length) return true;
+    for (var i = 0; i < valores.length; i++) {
+      if (oldDelegate.valores[i] != valores[i] || oldDelegate.cores[i] != cores[i]) return true;
+    }
+    return false;
+  }
+}
+).hasMatch(codigo)) return 'Ação PNA/PNB';
+    }
+    return classeAtual;
+  }
 
   String _classeLegivel(String classe) {
     switch (classe.trim().toLowerCase()) {
