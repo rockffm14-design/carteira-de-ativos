@@ -528,7 +528,17 @@ class _CarteiraPageState extends State<CarteiraPage> {
                     child: const Icon(Icons.delete, color: Colors.white),
                   ),
                   child: Card(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: _modoEdicao
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.transparent,
+                        width: _modoEdicao ? 1.2 : 0,
+                      ),
+                    ),
                     child: ListTile(
+                      minVerticalPadding: 8,
                       title: Text(
                         ativo.ticker,
                         style: const TextStyle(fontWeight: FontWeight.bold),
