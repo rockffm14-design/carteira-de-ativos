@@ -598,9 +598,93 @@ class _CarteiraPageState extends State<CarteiraPage> {
                   ...fiis.map(_construirCartaoAtivo),
                 ],
               ],
+              const SizedBox(height: 24),
+              _graficoDistribuicao(),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+
+  Widget _graficoDistribuicao() {
+    final ativosComValor = _ativos
+        .where((ativo) => ativo.totalInvestido > 0)
+        .toList()
+      ..sort((a, b) => b.totalInvestido.compareTo(a.totalInvestido));
+    final total = ativosComValor.fold<double>(0, (soma, ativo) => soma + ativo.totalInvestido);
+    const cores = <Color>[
+      Color(0xFF7893A8), Color(0xFF5BAA9A), Color(0xFFD6A65D),
+      Color(0xFF9B83C7), Color(0xFFCE7D82), Color(0xFF6E9BCB),
+      Color(0xFFB0A36B), Color(0xFF6FA7B5), Color(0xFFAA829E),
+      Color(0xFF8DAB78),
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF19232C),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF293B4D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const Text('DISTRIBUIÇÃO DA CARTEIRA', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.8)),
+          const SizedBox(height: 18),
+          if (total <= 0)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Text('Adicione ativos com preço médio para visualizar a distribuição.',
+                textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+            )
+          else ...[
+            SizedBox(
+              width: 220,
+              height: 220,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CustomPaint(
+                    size: const Size(220, 220),
+                    painter: _DistribuicaoPainter(
+                      valores: ativosComValor.map((ativo) => ativo.totalInvestido).toList(),
+                      cores: List<Color>.generate(ativosComValor.length, (index) => cores[index % cores.length]),
+                    ),
+                  ),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('TOTAL APLICADO',
+                      style: TextStyle(color: Colors.white60, fontSize: 10, letterSpacing: 0.7)),
+                    const SizedBox(height: 5),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(_money.format(total),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+                  ]),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            ...List<Widget>.generate(ativosComValor.length, (index) {
+              final ativo = ativosComValor[index];
+              final percentual = ativo.totalInvestido / total * 100;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(children: [
+                  Container(width: 10, height: 10,
+                    decoration: BoxDecoration(color: cores[index % cores.length], shape: BoxShape.circle)),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(ativo.ticker, style: const TextStyle(fontWeight: FontWeight.w600))),
+                  Text(_money.format(ativo.totalInvestido), style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(width: 10),
+                  SizedBox(width: 58, child: Text(
+                    '${percentual.toStringAsFixed(1).replaceAll('.', ',')}%',
+                    textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold))),
+                ]),
+              );
+            }),
+          ],
+        ],
       ),
     );
   }
@@ -823,5 +907,39 @@ class _CarteiraPageState extends State<CarteiraPage> {
         ),
       ),
     );
+  }}
+
+
+class _DistribuicaoPainter extends CustomPainter {
+  const _DistribuicaoPainter({required this.valores, required this.cores});
+  final List<double> valores;
+  final List<Color> cores;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = valores.fold<double>(0, (soma, valor) => soma + valor);
+    if (total <= 0 || valores.isEmpty) return;
+    final centro = Offset(size.width / 2, size.height / 2);
+    final raio = (size.shortestSide / 2) - 12;
+    final pincel = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 19
+      ..strokeCap = StrokeCap.butt;
+    var inicio = -3.141592653589793 / 2;
+    for (var i = 0; i < valores.length; i++) {
+      final varredura = valores[i] / total * 2 * 3.141592653589793;
+      pincel.color = cores[i % cores.length];
+      canvas.drawArc(Rect.fromCircle(center: centro, radius: raio), inicio, varredura, false, pincel);
+      inicio += varredura;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DistribuicaoPainter oldDelegate) {
+    if (oldDelegate.valores.length != valores.length || oldDelegate.cores.length != cores.length) return true;
+    for (var i = 0; i < valores.length; i++) {
+      if (oldDelegate.valores[i] != valores[i] || oldDelegate.cores[i] != cores[i]) return true;
+    }
+    return false;
   }
 }
