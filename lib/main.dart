@@ -839,7 +839,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
                               ),
                             ),
                             Text(
-                              '${quantidade} ×',
+                              '$quantidade ×',
                               style: const TextStyle(color: Colors.white60, fontSize: 12),
                             ),
                           ],
