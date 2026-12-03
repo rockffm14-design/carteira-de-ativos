@@ -51,41 +51,44 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           path = Path("android/app/build.gradle")
           content = path.read_text()
 
-          def find_block(text, pattern):
-              match = re.search(pattern, text, re.MULTILINE)
-              if not match:
-                  raise SystemExit("Bloco não encontrado: " + pattern)
-              opening = text.find("{", match.start(), match.end())
+          def block_bounds(source, marker, search_from=0):
+              marker_pos = source.find(marker, search_from)
+              if marker_pos < 0:
+                  raise SystemExit("Bloco não encontrado: " + marker)
+              opening = source.find("{", marker_pos)
+              if opening < 0:
+                  raise SystemExit("Abertura do bloco não encontrada: " + marker)
               depth = 0
-              for pos in range(opening, len(text)):
-                  if text[pos] == "{":
+              for pos in range(opening, len(source)):
+                  if source[pos] == "{":
                       depth += 1
-                  elif text[pos] == "}":
+                  elif source[pos] == "}":
                       depth -= 1
                       if depth == 0:
-                          return opening, pos
-              raise SystemExit("Bloco com chaves incompletas: " + pattern)
+                          return marker_pos, opening, pos
+              raise SystemExit("Bloco incompleto: " + marker)
 
-          # O Gradle exige que plugins {} venha antes de qualquer instrução.
-          plugins_open, plugins_close = find_block(content, r"^plugins\\s*\\{")
-          loader = """
+          # Preserva plugins {} no topo: as propriedades vêm logo depois dele.
+          _, plugins_open, plugins_close = block_bounds(content, "plugins")
+          if "keystorePropertiesFile" not in content:
+              loader = """
           def keystoreProperties = new Properties()
           def keystorePropertiesFile = rootProject.file('key.properties')
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
           }
+
           """
-          if "keystorePropertiesFile" not in content:
               content = content[:plugins_close + 1] + loader + content[plugins_close + 1:]
 
-          # signingConfigs precisa ficar dentro de android {}.
-          android_open, android_close = find_block(content, r"^android\\s*\\{")
-          if not re.search(r"signingConfigs\\s*\\{", content[android_open:android_close]):
+          # Adiciona signingConfigs dentro de android {}.
+          android_marker, android_open, android_close = block_bounds(content, "android")
+          android_body = content[android_open:android_close + 1]
+          if "signingConfigs" not in android_body:
               signing = """
               signingConfigs {
                   release {
@@ -95,20 +98,43 @@ jobs:
                       storePassword keystoreProperties['storePassword']
                   }
               }
-              """
-              content = content[:android_open + 1] + signing + content[android_open + 1:]
 
-          android_open, android_close = find_block(content, r"^android\\s*\\{")
+          """
+              content = content[:android_open + 1] + signing + content[android_open + 1:]
+              android_marker, android_open, android_close = block_bounds(content, "android")
+
           android_body = content[android_open:android_close + 1]
-          release_open, release_close = find_block(android_body, r"release\\s*\\{")
-          release_body = android_body[release_open:release_close + 1]
-          release_body = re.sub(r"(?m)^\\s*signingConfig\\s+[^\\n]+\\n?", "", release_body)
-          release_body = release_body[:-1] + "\\n            signingConfig signingConfigs.release\\n        }"
-          android_body = android_body[:release_open] + release_body + android_body[release_close + 1:]
+          build_types_pos = android_body.find("buildTypes")
+          if build_types_pos < 0:
+              raise SystemExit("Bloco buildTypes não encontrado dentro de android {}.")
+          _, bt_open, bt_close = block_bounds(android_body, "buildTypes", build_types_pos)
+          build_types_body = android_body[bt_open:bt_close + 1]
+          _, release_open, release_close = block_bounds(build_types_body, "release")
+          release_block = build_types_body[release_open:release_close + 1]
+
+          # Remove assinatura anterior e aplica a chave permanente no release.
+          cleaned_lines = [
+              line for line in release_block.splitlines()
+              if "signingConfig" not in line
+          ]
+          cleaned = "\\n".join(cleaned_lines)
+          closing = cleaned.rfind("}")
+          if closing < 0:
+              raise SystemExit("Bloco release inválido.")
+          cleaned = cleaned[:closing] + "            signingConfig signingConfigs.release\\n        " + cleaned[closing:]
+
+          build_types_body = (
+              build_types_body[:release_open] + cleaned +
+              build_types_body[release_close + 1:]
+          )
+          android_body = (
+              android_body[:bt_open] + build_types_body +
+              android_body[bt_close + 1:]
+          )
           content = content[:android_open] + android_body + content[android_close + 1:]
 
           path.write_text(content)
-          print("Assinatura release configurada dentro de android {}.")
+          print("Assinatura release configurada.")
           PY
 
       - name: Garantir permissão de internet no Android
