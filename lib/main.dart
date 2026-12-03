@@ -474,14 +474,17 @@ class _CarteiraPageState extends State<CarteiraPage> {
       body: RefreshIndicator(
         onRefresh: _atualizarCotacoes,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           children: [
-            Row(
-              children: [
-                _resumo('PATRIMÔNIO', _money.format(patrimonio)),
-                const SizedBox(width: 10),
-                _resumo('INVESTIDO', _money.format(investido)),
-              ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  _resumo('PATRIMÔNIO', _money.format(patrimonio)),
+                  const SizedBox(width: 10),
+                  _resumo('INVESTIDO', _money.format(investido)),
+                ],
+              ),
             ),
             if (_erro != null)
               Padding(
@@ -495,7 +498,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
                 ),
               ),
             const Padding(
-              padding: EdgeInsets.only(top: 24, bottom: 8),
+              padding: EdgeInsets.only(top: 24, bottom: 8, left: 16, right: 16),
               child: Center(
                 child: Text(
                 'MEUS ATIVOS',
@@ -533,7 +536,10 @@ class _CarteiraPageState extends State<CarteiraPage> {
                     ),
                     child: const Icon(Icons.delete, color: Colors.white),
                   ),
-                  child: Card(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Card(
+                    margin: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
@@ -560,13 +566,6 @@ class _CarteiraPageState extends State<CarteiraPage> {
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${ativo.nome} • ${ativo.quantidade} cotas/ações',
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -597,6 +596,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
                           ],
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),
