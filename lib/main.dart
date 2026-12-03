@@ -621,6 +621,10 @@ class _CarteiraPageState extends State<CarteiraPage> {
           ],
         ),
       ),
+          _construirTelaProventos(),
+        ],
+      ),
+      ),
     );
   }
 
