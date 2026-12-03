@@ -64,6 +64,7 @@ class FintayService {
 
   static const String _baseUrl = 'https://api.fintay.com.br/v1';
   static const String _keyName = 'fintay_api_key';
+  static const String _buildTimeApiKey = String.fromEnvironment('FINTAY_API_KEY');
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
   final http.Client _client;
@@ -86,12 +87,15 @@ class FintayService {
   }
 
   Future<Map<String, String>> _headers() async {
-    final chave = await _storage.read(key: _keyName);
-    if (chave == null || chave.trim().isEmpty) {
-      throw Exception('Configure sua chave da Fintay no botão de chave.');
+    final chaveSalva = await _storage.read(key: _keyName);
+    final chave = _buildTimeApiKey.trim().isNotEmpty
+        ? _buildTimeApiKey.trim()
+        : (chaveSalva ?? '').trim();
+    if (chave.isEmpty) {
+      throw Exception('A chave da Fintay não foi configurada nesta versão do aplicativo.');
     }
     return {
-      'X-API-Key': chave.trim(),
+      'X-API-Key': chave,
       'Accept': 'application/json',
     };
   }
