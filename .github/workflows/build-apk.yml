@@ -156,7 +156,11 @@ jobs:
         run: flutter analyze
 
       - name: Gerar APK assinado
-        run: flutter build apk --release
+        env:
+          FINTAY_API_KEY: ${{ secrets.FINTAY_API_KEY }}
+        run: |
+          test -n "$FINTAY_API_KEY"
+          flutter build apk --release --dart-define=FINTAY_API_KEY="$FINTAY_API_KEY"
 
       - uses: actions/upload-artifact@v4
         with:
