@@ -45,6 +45,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
 
   List<Ativo> _ativos = [];
   bool _carregando = false;
+  bool _modoEdicao = false;
   String? _erro;
 
   @override
@@ -284,6 +285,104 @@ class _CarteiraPageState extends State<CarteiraPage> {
     precoMedioController.dispose();
   }
 
+
+  Future<void> _editar(Ativo ativo) async {
+    final quantidadeController =
+        TextEditingController(text: ativo.quantidade.toString());
+    final precoMedioController =
+        TextEditingController(text: ativo.precoMedio.toStringAsFixed(2));
+
+    final salvar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Editar ${ativo.ticker}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: quantidadeController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Quantidade'),
+            ),
+            TextField(
+              controller: precoMedioController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Preço médio'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+
+    if (salvar == true) {
+      final quantidade = int.tryParse(quantidadeController.text.trim());
+      final precoMedio = double.tryParse(
+        precoMedioController.text.trim().replaceAll(',', '.'),
+      );
+
+      if (quantidade == null || quantidade <= 0 ||
+          precoMedio == null || precoMedio < 0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Informe quantidade e preço médio válidos.'),
+            ),
+          );
+        }
+      } else {
+        final indice = _ativos.indexWhere((item) => item.ticker == ativo.ticker);
+        if (indice >= 0) {
+          _ativos[indice] = ativo.copyWith(
+            quantidade: quantidade,
+            precoMedio: precoMedio,
+          );
+          await _salvar();
+          if (mounted) setState(() {});
+        }
+      }
+    }
+
+    quantidadeController.dispose();
+    precoMedioController.dispose();
+  }
+
+  Future<bool> _confirmarRemocao(Ativo ativo) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Remover ${ativo.ticker}?'),
+        content: const Text('O ativo será removido da carteira.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    return confirmar == true;
+  }
+
+  Future<void> _excluirDeslizando(Ativo ativo) async {
+    _ativos.removeWhere((item) => item.ticker == ativo.ticker);
+    await _salvar();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _buscarNoCatalogo(
     String termo,
     StateSetter refresh,
@@ -320,32 +419,6 @@ class _CarteiraPageState extends State<CarteiraPage> {
     }
   }
 
-  Future<void> _remover(Ativo ativo) async {
-    final confirmar = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Remover ${ativo.ticker}?'),
-        content: const Text('O ativo será removido da carteira.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Remover'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmar == true) {
-      _ativos.removeWhere((item) => item.ticker == ativo.ticker);
-      await _salvar();
-      if (mounted) setState(() {});
-    }
-  }
-
   @override
   void dispose() {
     _service.dispose();
@@ -373,6 +446,13 @@ class _CarteiraPageState extends State<CarteiraPage> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: _modoEdicao ? 'Concluir edição' : 'Editar ativos',
+            onPressed: () {
+              setState(() => _modoEdicao = !_modoEdicao);
+            },
+            icon: Icon(_modoEdicao ? Icons.check : Icons.edit),
+          ),
           IconButton(
             onPressed: _carregando ? null : _atualizarCotacoes,
             icon: _carregando
@@ -433,47 +513,62 @@ class _CarteiraPageState extends State<CarteiraPage> {
               )
             else
               ..._ativos.map(
-                (ativo) => Card(
-                  child: ListTile(
-                    title: Text(
-                      ativo.ticker,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                (ativo) => Dismissible(
+                  key: ValueKey(ativo.ticker),
+                  direction: DismissDirection.endToStart,
+                  confirmDismiss: (_) => _confirmarRemocao(ativo),
+                  onDismissed: (_) => _excluirDeslizando(ativo),
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    subtitle: Text(
-                      '${ativo.nome}\n${ativo.quantidade} cotas/ações',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    isThreeLine: true,
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          _money.format(ativo.cotacao ?? ativo.precoMedio),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          ativo.variacao == null
-                              ? '—'
-                              : '${ativo.variacao!.toStringAsFixed(2)}%',
-                          style: TextStyle(
-                            color: (ativo.variacao ?? 0) >= 0
-                                ? Colors.lightGreenAccent
-                                : Colors.redAccent,
+                    child: const Icon(Icons.delete, color: Colors.white),
+                  ),
+                  child: Card(
+                    child: ListTile(
+                      title: Text(
+                        ativo.ticker,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        '${ativo.nome}\\n${ativo.quantidade} cotas/ações',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      isThreeLine: true,
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            _money.format(ativo.cotacao ?? ativo.precoMedio),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _textoStatusCotacao(ativo),
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 9,
+                          Text(
+                            ativo.variacao == null
+                                ? '—'
+                                : '${ativo.variacao!.toStringAsFixed(2)}%',
+                            style: TextStyle(
+                              color: (ativo.variacao ?? 0) >= 0
+                                  ? Colors.lightGreenAccent
+                                  : Colors.redAccent,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 3),
+                          Text(
+                            _textoStatusCotacao(ativo),
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 9,
+                            ),
+                          ),
+                        ],
+                      ),
+                      onTap: _modoEdicao ? () => _editar(ativo) : null,
                     ),
-                    onLongPress: () => _remover(ativo),
                   ),
                 ),
               ),
