@@ -88,7 +88,7 @@ jobs:
           # Adiciona signingConfigs dentro de android {}.
           android_marker, android_open, android_close = block_bounds(content, "android {")
           android_body = content[android_open:android_close + 1]
-          if "signingConfigs" not in android_body:
+          if "signingConfigs {" not in android_body:
               signing = """
               signingConfigs {
                   release {
@@ -101,7 +101,7 @@ jobs:
 
           """
               content = content[:android_open + 1] + signing + content[android_open + 1:]
-              android_marker, android_open, android_close = block_bounds(content, "android")
+              android_marker, android_open, android_close = block_bounds(content, "android {")
 
           android_body = content[android_open:android_close + 1]
           build_types_pos = android_body.find("buildTypes {")
