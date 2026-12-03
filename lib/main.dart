@@ -557,7 +557,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
                 padding: EdgeInsets.symmetric(vertical: 42),
                 child: Center(
                   child: Text(
-                    'Sua carteira está vazia.\\nToque em Adicionar para buscar ações e FIIs.',
+                    'Sua carteira está vazia.\nToque em Adicionar para buscar ações e FIIs.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white60),
                   ),
