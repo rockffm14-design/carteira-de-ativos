@@ -80,6 +80,46 @@ class Cotacao {
   }
 }
 
+
+class ProventoFuturo {
+  const ProventoFuturo({
+    required this.ticker,
+    required this.tipo,
+    required this.dataPagamento,
+    required this.valorPorAtivo,
+    this.dataEx,
+  });
+
+  final String ticker;
+  final String tipo;
+  final DateTime dataPagamento;
+  final double valorPorAtivo;
+  final DateTime? dataEx;
+
+  factory ProventoFuturo.fromJson(Map<String, dynamic> json) {
+    return ProventoFuturo(
+      ticker: (json['ticker'] ?? '').toString().toUpperCase(),
+      tipo: (json['event_type'] ?? '').toString().toLowerCase(),
+      dataPagamento: DateTime.parse((json['payment_date'] ?? '').toString()),
+      valorPorAtivo: (json['value_per_share'] as num?)?.toDouble() ?? 0,
+      dataEx: DateTime.tryParse((json['ex_date'] ?? '').toString()),
+    );
+  }
+
+  String get descricao {
+    switch (tipo) {
+      case 'jcp':
+        return 'Juros sobre capital próprio';
+      case 'rendimento':
+        return 'Rendimento';
+      case 'dividendo':
+        return 'Dividendo';
+      default:
+        return tipo.toUpperCase();
+    }
+  }
+}
+
 class FintayService {
   FintayService({http.Client? client})
       : _client = client ?? http.Client();
@@ -233,6 +273,64 @@ class FintayService {
       }
     }
     return output;
+  }
+
+
+  Future<List<ProventoFuturo>> buscarProventosFuturos(
+    Map<String, int> quantidades,
+  ) async {
+    if (quantidades.isEmpty) return <ProventoFuturo>[];
+
+    final headers = await _headers();
+    final hoje = DateTime.now();
+    final inicioProximoMes = DateTime(hoje.year, hoje.month + 1, 1);
+    final fimJanela = DateTime(hoje.year + 2, hoje.month, hoje.day);
+    String data(DateTime valor) =>
+        '${valor.year.toString().padLeft(4, '0')}-${valor.month.toString().padLeft(2, '0')}-${valor.day.toString().padLeft(2, '0')}';
+
+    final response = await _client.get(
+      _uri('/b3/events/calendar', {
+        'date_from': data(inicioProximoMes),
+        'date_to': data(fimJanela),
+        'limit': '2000',
+      }),
+      headers: headers,
+    ).timeout(const Duration(seconds: 30));
+
+    final decoded = _parse(response);
+    final dados = decoded['data'];
+    if (dados is! Map<String, dynamic>) return <ProventoFuturo>[];
+    final items = dados['items'];
+    if (items is! List) return <ProventoFuturo>[];
+
+    final tickers = quantidades.keys.map((e) => e.toUpperCase()).toSet();
+    final permitidos = <String>{'dividendo', 'jcp', 'rendimento'};
+    final resultado = <ProventoFuturo>[];
+
+    for (final item in items.whereType<Map<String, dynamic>>()) {
+      final ticker = (item['ticker'] ?? '').toString().toUpperCase();
+      final tipo = (item['event_type'] ?? '').toString().toLowerCase();
+      final pagamento = DateTime.tryParse((item['payment_date'] ?? '').toString());
+      final valor = (item['value_per_share'] as num?)?.toDouble();
+
+      if (!tickers.contains(ticker) ||
+          !permitidos.contains(tipo) ||
+          pagamento == null ||
+          valor == null ||
+          valor <= 0 ||
+          pagamento.isBefore(inicioProximoMes)) {
+        continue;
+      }
+
+      try {
+        resultado.add(ProventoFuturo.fromJson(item));
+      } catch (_) {
+        // Ignora apenas registros com dados incompletos.
+      }
+    }
+
+    resultado.sort((a, b) => a.dataPagamento.compareTo(b.dataPagamento));
+    return resultado;
   }
 
   void dispose() => _client.close();
