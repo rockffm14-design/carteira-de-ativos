@@ -450,23 +450,22 @@ class _CarteiraPageState extends State<CarteiraPage> {
       0,
       (total, ativo) => total + ativo.patrimonio,
     );
+    final resultado = patrimonio - investido;
+    final rentabilidade = investido == 0 ? 0.0 : (resultado / investido) * 100;
+    final acoes = _ativos.where((ativo) => !_ehFii(ativo)).toList();
+    final fiis = _ativos.where(_ehFii).toList();
 
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
         title: const Text(
           'CARTEIRA DE ATIVOS',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1),
         ),
         actions: [
           IconButton(
             tooltip: _modoEdicao ? 'Concluir edição' : 'Editar ativos',
-            onPressed: () {
-              setState(() => _modoEdicao = !_modoEdicao);
-            },
+            onPressed: () => setState(() => _modoEdicao = !_modoEdicao),
             icon: Icon(_modoEdicao ? Icons.check : Icons.edit),
           ),
           IconButton(
@@ -489,15 +488,56 @@ class _CarteiraPageState extends State<CarteiraPage> {
       body: RefreshIndicator(
         onRefresh: _atualizarCotacoes,
         child: ListView(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
+            Row(
+              children: [
+                _resumo('PATRIMÔNIO ATUAL', _money.format(patrimonio)),
+                const SizedBox(width: 10),
+                _resumo('INVESTIDO', _money.format(investido)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF19232C),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF293B4D)),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  _resumo('PATRIMÔNIO', _money.format(patrimonio)),
-                  const SizedBox(width: 10),
-                  _resumo('INVESTIDO', _money.format(investido)),
+                  Icon(
+                    resultado >= 0 ? Icons.trending_up : Icons.trending_down,
+                    color: resultado >= 0
+                        ? Colors.lightGreenAccent
+                        : Colors.redAccent,
+                  ),
+                  Text(
+                    'Resultado: ${_money.format(resultado)}',
+                    style: TextStyle(
+                      color: resultado >= 0
+                          ? Colors.lightGreenAccent
+                          : Colors.redAccent,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Text('•', style: TextStyle(color: Colors.white54)),
+                  const Text('Rentabilidade: '),
+                  Text(
+                    '${rentabilidade.toStringAsFixed(2).replaceAll('.', ',')}%',
+                    style: TextStyle(
+                      color: rentabilidade >= 0
+                          ? Colors.lightGreenAccent
+                          : Colors.redAccent,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -512,112 +552,157 @@ class _CarteiraPageState extends State<CarteiraPage> {
                   ),
                 ),
               ),
-            const Padding(
-              padding: EdgeInsets.only(top: 24, bottom: 8, left: 16, right: 16),
-              child: Center(
-                child: Text(
-                'MEUS ATIVOS',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
-                ),
-              ),
-              ),
-            ),
             if (_ativos.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 42),
                 child: Center(
                   child: Text(
-                    'Sua carteira está vazia.\nToque em Adicionar para buscar ações e FIIs.',
+                    'Sua carteira está vazia.\\nToque em Adicionar para buscar ações e FIIs.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white60),
                   ),
                 ),
               )
-            else
-              ..._ativos.map(
-                (ativo) => Dismissible(
-                  key: ValueKey(ativo.ticker),
-                  direction: DismissDirection.endToStart,
-                  confirmDismiss: (_) => _confirmarRemocao(ativo),
-                  onDismissed: (_) => _excluirDeslizando(ativo),
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.delete, color: Colors.white),
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Card(
-                    margin: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: _modoEdicao
-                            ? Theme.of(context).colorScheme.primary
-                            : Colors.transparent,
-                        width: _modoEdicao ? 1.2 : 0,
+            else ...[
+              const SizedBox(height: 24),
+              if (acoes.isNotEmpty) ...[
+                _tituloCategoria('AÇÕES', Icons.show_chart),
+                const SizedBox(height: 8),
+                ...acoes.map(_construirCartaoAtivo),
+              ],
+              if (fiis.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _tituloCategoria('FIIs', Icons.apartment),
+                const SizedBox(height: 8),
+                ...fiis.map(_construirCartaoAtivo),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool _ehFii(Ativo ativo) {
+    final classe = ativo.classe.trim().toLowerCase();
+    return classe == 'fii' ||
+        classe.contains('fundo imobili') ||
+        classe.contains('real estate');
+  }
+
+  Widget _tituloCategoria(String titulo, IconData icone) {
+    return Row(
+      children: [
+        Icon(icone, color: const Color(0xFF78B7F5), size: 28),
+        const SizedBox(width: 10),
+        Text(
+          titulo,
+          style: const TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+          ),
+        ),
+        const SizedBox(width: 12),
+        const Expanded(child: Divider(color: Color(0xFF40566B))),
+      ],
+    );
+  }
+
+  Widget _construirCartaoAtivo(Ativo ativo) {
+    final variacao = ativo.variacao;
+    final corVariacao = (variacao ?? 0) >= 0
+        ? Colors.lightGreenAccent
+        : Colors.redAccent;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Dismissible(
+        key: ValueKey(ativo.ticker),
+        direction: DismissDirection.endToStart,
+        confirmDismiss: (_) => _confirmarRemocao(ativo),
+        onDismissed: (_) => _excluirDeslizando(ativo),
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 20),
+          decoration: BoxDecoration(
+            color: Colors.redAccent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(Icons.delete, color: Colors.white),
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Card(
+            margin: EdgeInsets.zero,
+            color: const Color(0xFF19232C),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: _modoEdicao
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFF293B4D),
+                width: _modoEdicao ? 1.2 : 1,
+              ),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _modoEdicao ? () => _editar(ativo) : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        ativo.ticker,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: _modoEdicao ? () => _editar(ativo) : null,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 14,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            _money.format(ativo.cotacao ?? ativo.precoMedio),
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            variacao == null
+                                ? '—'
+                                : '${variacao >= 0 ? '+' : ''}${variacao.toStringAsFixed(2)}%',
+                            style: TextStyle(
+                              color: corVariacao,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (_textoStatusCotacao(ativo).isNotEmpty)
                             Text(
-                              ativo.ticker,
-                              textAlign: TextAlign.center,
+                              _textoStatusCotacao(ativo),
                               style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                                color: Colors.white54,
+                                fontSize: 10,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _money.format(ativo.cotacao ?? ativo.precoMedio),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            Text(
-                              ativo.variacao == null
-                                  ? '—'
-                                  : '${ativo.variacao!.toStringAsFixed(2)}%',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: (ativo.variacao ?? 0) >= 0
-                                    ? Colors.lightGreenAccent
-                                    : Colors.redAccent,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            if (_textoStatusCotacao(ativo).isNotEmpty)
-                              Text(
-                                _textoStatusCotacao(ativo),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 9,
-                                ),
-                              ),
-                          ],
-                        ),
+                        ],
                       ),
                     ),
-                    ),
-                  ),
+                  ],
                 ),
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );
