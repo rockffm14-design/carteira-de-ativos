@@ -3,6 +3,25 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+String _normalizarClasse(String classe, String grupo) {
+  final valor = classe.trim().toLowerCase();
+  final categoria = grupo.trim().toLowerCase();
+
+  if (valor == 'fii' ||
+      valor.contains('imobili') ||
+      categoria.contains('fii') ||
+      categoria.contains('real_estate')) {
+    return 'FII';
+  }
+  if (valor == 'acao' || valor == 'stock' || categoria == 'stock') {
+    return 'Ação';
+  }
+  if (valor == 'unit') return 'Unit';
+  if (valor == 'etf') return 'ETF';
+  if (valor == 'bdr') return 'BDR';
+  return classe.isEmpty ? 'Outro' : classe;
+}
+
 class AtivoCatalogo {
   const AtivoCatalogo({
     required this.ticker,
@@ -20,7 +39,10 @@ class AtivoCatalogo {
     return AtivoCatalogo(
       ticker: (json['ticker'] ?? '').toString().toUpperCase(),
       nome: (json['name'] ?? '').toString(),
-      classe: (json['asset_class'] ?? '').toString(),
+      classe: _normalizarClasse(
+        (json['asset_class'] ?? '').toString(),
+        (json['asset_group'] ?? '').toString(),
+      ),
       precoFechamento: (json['latest_close'] as num?)?.toDouble(),
     );
   }
@@ -161,6 +183,31 @@ class FintayService {
     }
     return unique.values.toList()
       ..sort((a, b) => a.ticker.compareTo(b.ticker));
+  }
+
+  Future<Set<String>> buscarTickersFii() async {
+    final headers = await _headers();
+    final response = await _client
+        .get(
+          _uri('/b3/tickers', {
+            'asset_class': 'fii',
+            'page': '1',
+            'per_page': '500',
+          }),
+          headers: headers,
+        )
+        .timeout(const Duration(seconds: 25));
+
+    final data = _parse(response)['data'];
+    if (data is! Map<String, dynamic>) return <String>{};
+    final items = data['items'];
+    if (items is! List) return <String>{};
+
+    return items
+        .whereType<Map<String, dynamic>>()
+        .map((item) => (item['ticker'] ?? '').toString().toUpperCase())
+        .where((ticker) => ticker.isNotEmpty)
+        .toSet();
   }
 
   Future<Map<String, Cotacao>> buscarCotacoes(List<String> tickers) async {
