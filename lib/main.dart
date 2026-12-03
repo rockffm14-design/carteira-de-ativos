@@ -46,6 +46,8 @@ class _CarteiraPageState extends State<CarteiraPage> {
   List<Ativo> _ativos = [];
   bool _carregando = false;
   bool _modoEdicao = false;
+  bool _acoesRecolhidas = false;
+  bool _fiisRecolhidos = false;
   String? _erro;
 
   @override
@@ -566,15 +568,35 @@ class _CarteiraPageState extends State<CarteiraPage> {
             else ...[
               const SizedBox(height: 24),
               if (acoes.isNotEmpty) ...[
-                _tituloCategoria('AÇÕES', Icons.show_chart),
-                const SizedBox(height: 8),
-                ...acoes.map(_construirCartaoAtivo),
+                _tituloCategoria(
+                  'AÇÕES',
+                  Icons.show_chart,
+                  recolhida: _acoesRecolhidas,
+                  quantidade: acoes.length,
+                  onTap: () => setState(
+                    () => _acoesRecolhidas = !_acoesRecolhidas,
+                  ),
+                ),
+                if (!_acoesRecolhidas) ...[
+                  const SizedBox(height: 8),
+                  ...acoes.map(_construirCartaoAtivo),
+                ],
               ],
               if (fiis.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                _tituloCategoria('FIIs', Icons.apartment),
-                const SizedBox(height: 8),
-                ...fiis.map(_construirCartaoAtivo),
+                _tituloCategoria(
+                  'FIIs',
+                  Icons.apartment,
+                  recolhida: _fiisRecolhidos,
+                  quantidade: fiis.length,
+                  onTap: () => setState(
+                    () => _fiisRecolhidos = !_fiisRecolhidos,
+                  ),
+                ),
+                if (!_fiisRecolhidos) ...[
+                  const SizedBox(height: 8),
+                  ...fiis.map(_construirCartaoAtivo),
+                ],
               ],
             ],
           ],
@@ -590,22 +612,48 @@ class _CarteiraPageState extends State<CarteiraPage> {
         classe.contains('real estate');
   }
 
-  Widget _tituloCategoria(String titulo, IconData icone) {
-    return Row(
-      children: [
-        Icon(icone, color: const Color(0xFF78B7F5), size: 28),
-        const SizedBox(width: 10),
-        Text(
-          titulo,
-          style: const TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
+  Widget _tituloCategoria(
+    String titulo,
+    IconData icone, {
+    required bool recolhida,
+    required int quantidade,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: const Color(0xFF19232C),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icone, color: const Color(0xFF78B7F5), size: 26),
+              const SizedBox(width: 10),
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '($quantidade)',
+                style: const TextStyle(color: Colors.white60, fontSize: 13),
+              ),
+              const Spacer(),
+              Icon(
+                recolhida ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
+                color: Colors.white70,
+                size: 26,
+              ),
+            ],
           ),
         ),
-        const SizedBox(width: 12),
-        const Expanded(child: Divider(color: Color(0xFF40566B))),
-      ],
+      ),
     );
   }
 
