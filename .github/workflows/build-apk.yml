@@ -73,7 +73,7 @@ jobs:
               raise SystemExit("Bloco incompleto: " + marker)
 
           # Preserva plugins {} no topo: as propriedades vêm logo depois dele.
-          _, plugins_open, plugins_close = block_bounds(content, "plugins")
+          _, plugins_open, plugins_close = block_bounds(content, "plugins {")
           if "keystorePropertiesFile" not in content:
               loader = """
           def keystoreProperties = new Properties()
@@ -86,7 +86,7 @@ jobs:
               content = content[:plugins_close + 1] + loader + content[plugins_close + 1:]
 
           # Adiciona signingConfigs dentro de android {}.
-          android_marker, android_open, android_close = block_bounds(content, "android")
+          android_marker, android_open, android_close = block_bounds(content, "android {")
           android_body = content[android_open:android_close + 1]
           if "signingConfigs" not in android_body:
               signing = """
@@ -104,12 +104,12 @@ jobs:
               android_marker, android_open, android_close = block_bounds(content, "android")
 
           android_body = content[android_open:android_close + 1]
-          build_types_pos = android_body.find("buildTypes")
+          build_types_pos = android_body.find("buildTypes {")
           if build_types_pos < 0:
               raise SystemExit("Bloco buildTypes não encontrado dentro de android {}.")
-          _, bt_open, bt_close = block_bounds(android_body, "buildTypes", build_types_pos)
+          _, bt_open, bt_close = block_bounds(android_body, "buildTypes {", build_types_pos)
           build_types_body = android_body[bt_open:bt_close + 1]
-          _, release_open, release_close = block_bounds(build_types_body, "release")
+          _, release_open, release_close = block_bounds(build_types_body, "release {")
           release_block = build_types_body[release_open:release_close + 1]
 
           # Remove assinatura anterior e aplica a chave permanente no release.
