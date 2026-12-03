@@ -438,6 +438,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
 
     return Scaffold(
       appBar: AppBar(
+        centerTitle: true,
         title: const Text(
           'CARTEIRA DE ATIVOS',
           style: TextStyle(
@@ -485,19 +486,24 @@ class _CarteiraPageState extends State<CarteiraPage> {
             if (_erro != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _erro!,
-                  style: const TextStyle(color: Colors.redAccent),
+                child: Center(
+                  child: Text(
+                    _erro!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.redAccent),
+                  ),
                 ),
               ),
             const Padding(
               padding: EdgeInsets.only(top: 24, bottom: 8),
-              child: Text(
+              child: Center(
+                child: Text(
                 'MEUS ATIVOS',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1,
                 ),
+              ),
               ),
             ),
             if (_ativos.isEmpty)
@@ -537,47 +543,60 @@ class _CarteiraPageState extends State<CarteiraPage> {
                         width: _modoEdicao ? 1.2 : 0,
                       ),
                     ),
-                    child: ListTile(
-                      minVerticalPadding: 8,
-                      title: Text(
-                        ativo.ticker,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        '${ativo.nome}\\n${ativo.quantidade} cotas/ações',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      isThreeLine: true,
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            _money.format(ativo.cotacao ?? ativo.precoMedio),
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            ativo.variacao == null
-                                ? '—'
-                                : '${ativo.variacao!.toStringAsFixed(2)}%',
-                            style: TextStyle(
-                              color: (ativo.variacao ?? 0) >= 0
-                                  ? Colors.lightGreenAccent
-                                  : Colors.redAccent,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _textoStatusCotacao(ativo),
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 9,
-                            ),
-                          ),
-                        ],
-                      ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
                       onTap: _modoEdicao ? () => _editar(ativo) : null,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 14,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              ativo.ticker,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${ativo.nome} • ${ativo.quantidade} cotas/ações',
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _money.format(ativo.cotacao ?? ativo.precoMedio),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              ativo.variacao == null
+                                  ? '—'
+                                  : '${ativo.variacao!.toStringAsFixed(2)}%',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: (ativo.variacao ?? 0) >= 0
+                                    ? Colors.lightGreenAccent
+                                    : Colors.redAccent,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _textoStatusCotacao(ativo),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 9,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -616,10 +635,11 @@ class _CarteiraPageState extends State<CarteiraPage> {
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
               titulo,
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 11,
                 color: Colors.white60,
@@ -631,6 +651,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
               fit: BoxFit.scaleDown,
               child: Text(
                 valor,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
