@@ -117,11 +117,11 @@ jobs:
               line for line in release_block.splitlines()
               if "signingConfig" not in line
           ]
-          cleaned = "\\n".join(cleaned_lines)
+          cleaned = "\n".join(cleaned_lines)
           closing = cleaned.rfind("}")
           if closing < 0:
               raise SystemExit("Bloco release inválido.")
-          cleaned = cleaned[:closing] + "            signingConfig signingConfigs.release\\n        " + cleaned[closing:]
+          cleaned = cleaned[:closing] + "            signingConfig signingConfigs.release\n        " + cleaned[closing:]
 
           build_types_body = (
               build_types_body[:release_open] + cleaned +
