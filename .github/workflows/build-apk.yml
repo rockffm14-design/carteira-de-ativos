@@ -54,23 +54,40 @@ jobs:
           import re
 
           path = Path("android/app/build.gradle")
-          if not path.exists():
-              raise SystemExit("Arquivo android/app/build.gradle não foi encontrado.")
-
           content = path.read_text()
 
-          loader = """def keystoreProperties = new Properties()
+          def find_block(text, pattern):
+              match = re.search(pattern, text, re.MULTILINE)
+              if not match:
+                  raise SystemExit("Bloco não encontrado: " + pattern)
+              opening = text.find("{", match.start(), match.end())
+              depth = 0
+              for pos in range(opening, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return opening, pos
+              raise SystemExit("Bloco com chaves incompletas: " + pattern)
+
+          # O Gradle exige que plugins {} venha antes de qualquer instrução.
+          plugins_open, plugins_close = find_block(content, r"^plugins\\s*\\{")
+          loader = """
+          def keystoreProperties = new Properties()
           def keystorePropertiesFile = rootProject.file('key.properties')
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
           }
-
           """
           if "keystorePropertiesFile" not in content:
-              content = loader + content
+              content = content[:plugins_close + 1] + loader + content[plugins_close + 1:]
 
-          if not re.search(r"(?m)^\s*signingConfigs\s*\{", content):
-              signing_configs = """    signingConfigs {
+          # signingConfigs precisa ficar dentro de android {}.
+          android_open, android_close = find_block(content, r"^android\\s*\\{")
+          if not re.search(r"signingConfigs\\s*\\{", content[android_open:android_close]):
+              signing = """
+              signingConfigs {
                   release {
                       keyAlias keystoreProperties['keyAlias']
                       keyPassword keystoreProperties['keyPassword']
@@ -78,40 +95,20 @@ jobs:
                       storePassword keystoreProperties['storePassword']
                   }
               }
+              """
+              content = content[:android_open + 1] + signing + content[android_open + 1:]
 
-          """
-              match = re.search(r"(?m)^\s*buildTypes\s*\{", content)
-              if not match:
-                  raise SystemExit("Não foi possível localizar buildTypes no Gradle.")
-              content = content[:match.start()] + signing_configs + content[match.start():]
-
-          build_types = re.search(r"(?m)^\s*buildTypes\s*\{", content)
-          if not build_types:
-              raise SystemExit("Não foi possível localizar buildTypes no Gradle.")
-
-          # Encontra o bloco release dentro de buildTypes usando contagem de chaves.
-          release_match = re.search(r"\brelease\s*\{", content[build_types.end():])
-          if not release_match:
-              raise SystemExit("Não foi possível localizar buildTypes.release no Gradle.")
-          release_start = build_types.end() + release_match.end()
-          depth = 1
-          i = release_start
-          while i < len(content) and depth:
-              if content[i] == "{":
-                  depth += 1
-              elif content[i] == "}":
-                  depth -= 1
-              i += 1
-          if depth:
-              raise SystemExit("Bloco release do Gradle está incompleto.")
-
-          release_body = content[release_start:i-1]
-          release_body = re.sub(r"(?m)^\s*signingConfig\s+.*(?:\n|$)", "", release_body)
-          release_body = "\n                      signingConfig signingConfigs.release\n" + release_body.lstrip("\n")
-          content = content[:release_start] + release_body + content[i-1:]
+          android_open, android_close = find_block(content, r"^android\\s*\\{")
+          android_body = content[android_open:android_close + 1]
+          release_open, release_close = find_block(android_body, r"release\\s*\\{")
+          release_body = android_body[release_open:release_close + 1]
+          release_body = re.sub(r"(?m)^\\s*signingConfig\\s+[^\\n]+\\n?", "", release_body)
+          release_body = release_body[:-1] + "\\n            signingConfig signingConfigs.release\\n        }"
+          android_body = android_body[:release_open] + release_body + android_body[release_close + 1:]
+          content = content[:android_open] + android_body + content[android_close + 1:]
 
           path.write_text(content)
-          print("Assinatura release configurada.")
+          print("Assinatura release configurada dentro de android {}.")
           PY
 
       - name: Garantir permissão de internet no Android
