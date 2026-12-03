@@ -68,6 +68,21 @@ class _CarteiraPageState extends State<CarteiraPage> {
       }
     }
 
+    if (_ativos.isNotEmpty) {
+      try {
+        final tickersFii = await _service.buscarTickersFii();
+        _ativos = _ativos.map((ativo) {
+          final classe = tickersFii.contains(ativo.ticker.toUpperCase())
+              ? 'FII'
+              : _classeLegivel(ativo.classe);
+          return ativo.copyWith(classe: classe);
+        }).toList();
+        await _salvar();
+      } catch (_) {
+        // Mantém os dados locais caso a consulta de classificação falhe.
+      }
+    }
+
     if (mounted) setState(() {});
     if (_ativos.isNotEmpty) await _atualizarCotacoes();
   }
@@ -608,6 +623,25 @@ class _CarteiraPageState extends State<CarteiraPage> {
     );
   }
 
+
+  String _classeLegivel(String classe) {
+    switch (classe.trim().toLowerCase()) {
+      case 'acao':
+      case 'ação':
+      case 'stock':
+        return 'Ação';
+      case 'fii':
+        return 'FII';
+      case 'unit':
+        return 'Unit';
+      case 'etf':
+        return 'ETF';
+      case 'bdr':
+        return 'BDR';
+      default:
+        return classe;
+    }
+  }
 
   String _textoStatusCotacao(Ativo ativo) {
     final horario = DateTime.tryParse(ativo.cotacaoAsOf ?? '');
