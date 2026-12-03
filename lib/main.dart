@@ -585,14 +585,15 @@ class _CarteiraPageState extends State<CarteiraPage> {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              _textoStatusCotacao(ativo),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white54,
-                                fontSize: 9,
+                            if (_textoStatusCotacao(ativo).isNotEmpty)
+                              Text(
+                                _textoStatusCotacao(ativo),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 9,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -611,14 +612,7 @@ class _CarteiraPageState extends State<CarteiraPage> {
   String _textoStatusCotacao(Ativo ativo) {
     final horario = DateTime.tryParse(ativo.cotacaoAsOf ?? '');
     if (ativo.estadoMercado == 'closed') {
-      final sessao = DateTime.tryParse(ativo.sessaoData ?? '');
-      if (sessao != null) {
-        return 'Fechamento ${DateFormat('dd/MM').format(sessao)}';
-      }
-      if (horario != null) {
-        return 'Fechamento ${DateFormat('dd/MM').format(horario.toLocal())}';
-      }
-      return 'Mercado fechado';
+      return '';
     }
     if (horario != null) {
       return 'Atualizada ${DateFormat('HH:mm').format(horario.toLocal())}';
