@@ -153,6 +153,9 @@ class _CarteiraPageState extends State<CarteiraPage> {
           nome: cotacao.nome,
           cotacao: cotacao.preco,
           variacao: cotacao.variacaoPercentual,
+          cotacaoAsOf: cotacao.horario,
+          sessaoData: cotacao.dataPregao,
+          estadoMercado: cotacao.estadoMercado,
         );
       }).toList();
 
@@ -522,6 +525,14 @@ class _CarteiraPageState extends State<CarteiraPage> {
                                 : Colors.redAccent,
                           ),
                         ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _textoStatusCotacao(ativo),
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 9,
+                          ),
+                        ),
                       ],
                     ),
                     onLongPress: () => _remover(ativo),
@@ -532,6 +543,25 @@ class _CarteiraPageState extends State<CarteiraPage> {
         ),
       ),
     );
+  }
+
+
+  String _textoStatusCotacao(Ativo ativo) {
+    final horario = DateTime.tryParse(ativo.cotacaoAsOf ?? '');
+    if (ativo.estadoMercado == 'closed') {
+      final sessao = DateTime.tryParse(ativo.sessaoData ?? '');
+      if (sessao != null) {
+        return 'Fechamento ${DateFormat('dd/MM').format(sessao)}';
+      }
+      if (horario != null) {
+        return 'Fechamento ${DateFormat('dd/MM').format(horario.toLocal())}';
+      }
+      return 'Mercado fechado';
+    }
+    if (horario != null) {
+      return 'Atualizada ${DateFormat('HH:mm').format(horario.toLocal())}';
+    }
+    return 'Último preço salvo';
   }
 
   Widget _resumo(String titulo, String valor) {
