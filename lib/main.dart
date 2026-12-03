@@ -53,63 +53,6 @@ class _CarteiraPageState extends State<CarteiraPage> {
     _carregar();
   }
 
-  Future<void> _configurarChave() async {
-    final controller = TextEditingController();
-    final possui = await _service.possuiChave();
-    if (!mounted) return;
-
-    final resultado = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Chave da API Fintay'),
-        content: TextField(
-          controller: controller,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(
-            labelText: 'Cole sua chave da Fintay',
-            helperText: 'A chave fica salva no armazenamento seguro do Android.',
-          ),
-        ),
-        actions: [
-          if (possui)
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Manter chave atual'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Salvar'),
-          ),
-        ],
-      ),
-    );
-
-    if (resultado == true) {
-      try {
-        await _service.salvarChave(controller.text);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Chave salva com segurança no aparelho.')),
-        );
-        if (_ativos.isNotEmpty && await _service.possuiChave()) {
-      await _atualizarCotacoes();
-    }
-      } catch (e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
-      }
-    }
-    controller.dispose();
-  }
-
   Future<void> _carregar() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('carteira_ativos');
@@ -430,11 +373,6 @@ class _CarteiraPageState extends State<CarteiraPage> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Configurar chave da Fintay',
-            onPressed: _configurarChave,
-            icon: const Icon(Icons.key),
-          ),
           IconButton(
             onPressed: _carregando ? null : _atualizarCotacoes,
             icon: _carregando
