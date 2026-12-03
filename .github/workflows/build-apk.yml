@@ -69,7 +69,7 @@ jobs:
           if "keystorePropertiesFile" not in content:
               content = loader + content
 
-          if not re.search(r"(?m)^\\s*signingConfigs\\s*\\{", content):
+          if not re.search(r"(?m)^\s*signingConfigs\s*\{", content):
               signing_configs = """    signingConfigs {
                   release {
                       keyAlias keystoreProperties['keyAlias']
@@ -80,17 +80,17 @@ jobs:
               }
 
           """
-              match = re.search(r"(?m)^\\s*buildTypes\\s*\\{", content)
+              match = re.search(r"(?m)^\s*buildTypes\s*\{", content)
               if not match:
                   raise SystemExit("Não foi possível localizar buildTypes no Gradle.")
               content = content[:match.start()] + signing_configs + content[match.start():]
 
-          build_types = re.search(r"(?m)^\\s*buildTypes\\s*\\{", content)
+          build_types = re.search(r"(?m)^\s*buildTypes\s*\{", content)
           if not build_types:
               raise SystemExit("Não foi possível localizar buildTypes no Gradle.")
 
           # Encontra o bloco release dentro de buildTypes usando contagem de chaves.
-          release_match = re.search(r"\\brelease\\s*\\{", content[build_types.end():])
+          release_match = re.search(r"\brelease\s*\{", content[build_types.end():])
           if not release_match:
               raise SystemExit("Não foi possível localizar buildTypes.release no Gradle.")
           release_start = build_types.end() + release_match.end()
@@ -106,8 +106,8 @@ jobs:
               raise SystemExit("Bloco release do Gradle está incompleto.")
 
           release_body = content[release_start:i-1]
-          release_body = re.sub(r"(?m)^\\s*signingConfig\\s+.*(?:\\n|$)", "", release_body)
-          release_body = "\\n                      signingConfig signingConfigs.release\\n" + release_body.lstrip("\\n")
+          release_body = re.sub(r"(?m)^\s*signingConfig\s+.*(?:\n|$)", "", release_body)
+          release_body = "\n                      signingConfig signingConfigs.release\n" + release_body.lstrip("\n")
           content = content[:release_start] + release_body + content[i-1:]
 
           path.write_text(content)
