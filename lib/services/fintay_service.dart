@@ -33,11 +33,15 @@ class Cotacao {
     required this.preco,
     required this.variacaoPercentual,
     required this.horario,
+    required this.estadoMercado,
+    required this.dataPregao,
   });
 
   final String ticker;
   final String nome;
   final String horario;
+  final String estadoMercado;
+  final String dataPregao;
   final double preco;
   final double variacaoPercentual;
 
@@ -48,6 +52,8 @@ class Cotacao {
       preco: (json['price'] as num?)?.toDouble() ?? 0,
       variacaoPercentual: (json['change_pct'] as num?)?.toDouble() ?? 0,
       horario: (json['as_of'] ?? '').toString(),
+      estadoMercado: (json['market_state'] ?? '').toString().toLowerCase(),
+      dataPregao: (json['session_date'] ?? '').toString(),
     );
   }
 }
