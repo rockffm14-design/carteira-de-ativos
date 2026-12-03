@@ -27,13 +27,71 @@ jobs:
       - name: Criar estrutura Android
         run: flutter create . --platforms=android --project-name carteira_de_ativos
 
+      - name: Preparar assinatura Android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          keytool -list -keystore android/app/upload-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+
+      - name: Configurar assinatura no Gradle
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("android/app/build.gradle")
+          if not path.exists():
+              raise SystemExit("Arquivo android/app/build.gradle não foi encontrado.")
+          content = path.read_text()
+          loader = """def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file('key.properties')
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+
+          """
+          if "keystorePropertiesFile" not in content:
+              content = loader + content
+          signing = """    signingConfigs {
+                  release {
+                      keyAlias keystoreProperties['keyAlias']
+                      keyPassword keystoreProperties['keyPassword']
+                      storeFile file(keystoreProperties['storeFile'])
+                      storePassword keystoreProperties['storePassword']
+                  }
+              }
+
+          """
+          if "signingConfigs {" not in content:
+              content, count = re.subn(r"(?m)^\s*buildTypes\s*\{", signing + "    buildTypes {", content, count=1)
+              if count != 1:
+                  raise SystemExit("Não foi possível localizar buildTypes no Gradle.")
+          content, count = re.subn(r"signingConfig\s+signingConfigs\.debug", "signingConfig signingConfigs.release", content, count=1)
+          if count != 1 and "signingConfig signingConfigs.release" not in content:
+              raise SystemExit("Não foi possível configurar a assinatura release.")
+          path.write_text(content)
+          PY
+
       - name: Garantir permissão de internet no Android
         run: |
           python3 - <<'PY'
           from pathlib import Path
           path = Path("android/app/src/main/AndroidManifest.xml")
           content = path.read_text()
-          permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
+          permission = '    <uses-permission android:name="android.permission.INTERNET" />\\n'
           if "android.permission.INTERNET" not in content:
               content = content.replace("<application", permission + "    <application", 1)
               path.write_text(content)
@@ -45,11 +103,11 @@ jobs:
       - name: Analisar código
         run: flutter analyze
 
-      - name: Gerar APK
+      - name: Gerar APK assinado
         run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
         with:
-          name: carteira-de-ativos-apk
+          name: carteira-de-ativos-apk-assinado
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
