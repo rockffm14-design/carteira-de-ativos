@@ -49,6 +49,10 @@ class _CarteiraPageState extends State<CarteiraPage> {
   bool _acoesRecolhidas = false;
   bool _fiisRecolhidos = false;
   String? _erro;
+  List<ProventoFuturo> _proventos = [];
+  bool _carregandoProventos = false;
+  bool _proventosCarregados = false;
+  String? _erroProventos;
 
   @override
   void initState() {
@@ -457,7 +461,9 @@ class _CarteiraPageState extends State<CarteiraPage> {
     final acoes = _ativos.where((ativo) => !_ehFii(ativo)).toList();
     final fiis = _ativos.where(_ehFii).toList();
 
-    return Scaffold(
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
       appBar: AppBar(
         centerTitle: true,
         title: const Text(
@@ -481,13 +487,24 @@ class _CarteiraPageState extends State<CarteiraPage> {
                 : const Icon(Icons.refresh),
           ),
         ],
+        bottom: TabBar(
+          onTap: (index) {
+            if (index == 1) _atualizarProventos();
+          },
+          tabs: const [
+            Tab(text: 'CARTEIRA', icon: Icon(Icons.account_balance_wallet_outlined)),
+            Tab(text: 'DIVIDENDOS', icon: Icon(Icons.payments_outlined)),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _adicionar,
         icon: const Icon(Icons.add),
         label: const Text('Adicionar'),
       ),
-      body: RefreshIndicator(
+      body: TabBarView(
+        children: [
+          RefreshIndicator(
         onRefresh: _atualizarCotacoes,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
@@ -607,6 +624,263 @@ class _CarteiraPageState extends State<CarteiraPage> {
     );
   }
 
+
+
+  Future<void> _atualizarProventos() async {
+    if (_carregandoProventos) return;
+    if (mounted) {
+      setState(() {
+        _carregandoProventos = true;
+        _erroProventos = null;
+      });
+    }
+
+    try {
+      final quantidades = <String, int>{
+        for (final ativo in _ativos) ativo.ticker.toUpperCase(): ativo.quantidade,
+      };
+      final lista = await _service.buscarProventosFuturos(quantidades);
+      if (!mounted) return;
+      setState(() {
+        _proventos = lista;
+        _proventosCarregados = true;
+        _carregandoProventos = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erroProventos = e.toString().replaceFirst('Exception: ', '');
+        _carregandoProventos = false;
+        _proventosCarregados = true;
+      });
+    }
+  }
+
+  Widget _construirTelaProventos() {
+    final quantidades = <String, int>{
+      for (final ativo in _ativos) ativo.ticker.toUpperCase(): ativo.quantidade,
+    };
+    final totalPrevisto = _proventos.fold<double>(
+      0,
+      (soma, provento) =>
+          soma + provento.valorPorAtivo * (quantidades[provento.ticker] ?? 0),
+    );
+    final agrupados = <String, List<ProventoFuturo>>{};
+    for (final provento in _proventos) {
+      final chave =
+          '${provento.dataPagamento.year}-${provento.dataPagamento.month.toString().padLeft(2, '0')}';
+      agrupados.putIfAbsent(chave, () => []).add(provento);
+    }
+    final chaves = agrupados.keys.toList()..sort();
+    const meses = [
+      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+    ];
+
+    return RefreshIndicator(
+      onRefresh: _atualizarProventos,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+        children: [
+          const Text(
+            'DIVIDENDOS A RECEBER',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Pagamentos anunciados a partir do próximo mês',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFF19232C),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF293B4D)),
+            ),
+            child: Column(
+              children: [
+                const Text(
+                  'TOTAL ESTIMADO A RECEBER',
+                  style: TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _money.format(totalPrevisto),
+                  style: const TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (_carregandoProventos)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_erroProventos != null)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF19232C),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    _erroProventos!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.redAccent),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _atualizarProventos,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Tentar novamente'),
+                  ),
+                ],
+              ),
+            )
+          else if (!_proventosCarregados)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: FilledButton.icon(
+                  onPressed: _atualizarProventos,
+                  icon: const Icon(Icons.cloud_download_outlined),
+                  label: const Text('Buscar pagamentos futuros'),
+                ),
+              ),
+            )
+          else if (_proventos.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 30),
+              child: Text(
+                'Nenhum pagamento futuro anunciado foi encontrado para os ativos da sua carteira.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white60),
+              ),
+            )
+          else
+            ...chaves.expand((chave) {
+              final itens = agrupados[chave]!;
+              final data = itens.first.dataPagamento;
+              return <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: 16, bottom: 8),
+                  child: Text(
+                    '${meses[data.month - 1].toUpperCase()} ${data.year}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF9DB8CC),
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ),
+                ...itens.map((provento) {
+                  final quantidade = quantidades[provento.ticker] ?? 0;
+                  final total = provento.valorPorAtivo * quantidade;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF19232C),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: const Color(0xFF293B4D)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                provento.ticker,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              DateFormat('dd/MM/yyyy').format(provento.dataPagamento),
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          provento.descricao,
+                          style: const TextStyle(color: Colors.white60, fontSize: 12),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${_money.format(provento.valorPorAtivo)} por ação/cota',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                            Text(
+                              '${quantidade} ×',
+                              style: const TextStyle(color: Colors.white60, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'VALOR ESTIMADO',
+                                style: TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 10,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _money.format(total),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ];
+            }),
+          if (_proventosCarregados && _proventos.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                'Valores estimados com a quantidade atual da carteira. Proventos ainda não anunciados não aparecem.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _graficoDistribuicao() {
     final ativosComValor = _ativos
